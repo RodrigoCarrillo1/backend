@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model Test {
+  test_1 Int? @default(0)
+
+  @@ignore
+}
+
+
+
+enum VehicleType {
+  SEDAN
+  SUV
+  PICKUP
+  MOTORCYCLE
+}
+
+enum FuelType {
+  GASOLINE
+  DIESEL
+  HYBRID
+  ELECTRIC
+}
+
+enum Transmission {
+  MANUAL
+  AUTOMATIC
+}
+
+enum ServiceType {
+  OIL_CHANGE
+  FILTERS
+  BRAKES
+  TIRES
+  ALIGNMENT
+  GENERAL_INSPECTION
+  OTHER
+}
+
+enum PushPlatform {
+  ios
+  android
+  web
+}
+
+enum NotificationKind {
+  DAYS_BEFORE
+  HOURS_BEFORE
+  DUE
+}
+
+model User {
+  id                       String                      @id @default(cuid())
+  email                    String                      @unique
+  passwordHash             String
+  displayName              String?
+  isActive                 Boolean                     @default(true)
+  lastLoginAt              DateTime?
+  createdAt                DateTime                    @default(now())
+  updatedAt                DateTime                    @updatedAt
+  refreshTokens            RefreshToken[]
+  vehicles                 Vehicle[]
+  notificationPreferences  UserNotificationPreferences?
+  pushTokens               PushToken[]
+  notificationDeliveries   NotificationDelivery[]
+
+  @@index([email])
+  @@index([isActive])
+}
+
+model Vehicle {
+  id                         String       @id @default(cuid())
+  userId                     String
+  brand                      String
+  model                      String
+  year                       Int
+  trim                       String
+  color                      String
+  licensePlate               String
+  vin                        String?
+  engineNumber               String?
+  vehicleType                VehicleType
+  fuelType                   FuelType
+  transmission               Transmission
+  displacement               String?
+  tankCapacityLiters         Decimal?     @db.Decimal(6, 2)
+  currentMileage             Int
+  lastServiceDate            DateTime?            @db.Date
+  maintenanceFrequencyMonths Int
+  maintenanceIntervalKm      Int?
+  notes                      String?              @db.Text
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+  user                       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  maintenanceServices        MaintenanceService[]
+
+  @@unique([userId, licensePlate])
+  @@index([userId])
+  @@index([userId, createdAt])
+}
+
+model MaintenanceService {
+  id               String      @id @default(cuid())
+  vehicleId        String
+  serviceType      ServiceType
+  customTypeLabel  String?
+  performedAt      DateTime    @db.Date
+  scheduledTime    String?     @db.VarChar(5)
+  mileageAtService Int
+  cost             Decimal?    @db.Decimal(10, 2)
+  provider         String?
+  notes            String?     @db.Text
+  nextDueDate      DateTime?   @db.Date
+  nextDueMileage   Int?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  vehicle          Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, performedAt])
+}
+
+model UserNotificationPreferences {
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  reminderDaysAhead       Int      @default(7)
+  proximoKmThreshold      Int      @default(500)
+  pushEnabled             Boolean  @default(false)
+  defaultNotificationTime String   @default("09:00") @db.VarChar(5)
+  hoursBeforeReminder     Int      @default(24)
+  timezone                String   @default("America/Mexico_City") @db.VarChar(64)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushToken {
+  id            String       @id @default(cuid())
+  userId        String
+  expoPushToken String       @unique @db.VarChar(255)
+  platform      PushPlatform
+  deviceId      String
+  lastSeenAt    DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceId])
+  @@index([userId])
+}
+
+model NotificationDelivery {
+  id               String           @id @default(cuid())
+  userId           String
+  kind             NotificationKind
+  anchorReminderId String           @db.VarChar(191)
+  anchorDate       DateTime         @db.Date
+  sentAt           DateTime         @default(now())
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, anchorReminderId])
+  @@index([userId, sentAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String
+  deviceId  String
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([deviceId])
+  @@index([userId, revokedAt, expiresAt])
+}
